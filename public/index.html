@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Localhost Deploy Hub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:       #0a0a0f;
+    --surface:  #111118;
+    --border:   #1e1e2e;
+    --accent:   #7c6aff;
+    --green:    #22c55e;
+    --red:      #ef4444;
+    --amber:    #f59e0b;
+    --text:     #e2e2f0;
+    --muted:    #6b6b8a;
+    --mono:     'JetBrains Mono', monospace;
+    --display:  'Syne', sans-serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 48px 24px;
+  }
+
+  /* Subtle grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 40px 40px;
+    opacity: 0.4;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrap { position: relative; z-index: 1; width: 100%; max-width: 640px; }
+
+  header { margin-bottom: 48px; }
+  .logo  { font-family: var(--display); font-size: 28px; font-weight: 800; letter-spacing: -0.5px; }
+  .logo span { color: var(--accent); }
+  .tagline { color: var(--muted); font-size: 12px; margin-top: 6px; }
+
+  /* Status bar */
+  .status-bar {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 24px;
+    font-size: 12px;
+  }
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+    flex-shrink: 0;
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+  .status-text { color: var(--muted); }
+  .status-text strong { color: var(--text); }
+  .commit { margin-left: auto; color: var(--muted); font-size: 11px; }
+
+  /* Cards */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 16px;
+  }
+  .card-label {
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+
+  /* Webhook log */
+  .log {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    font-size: 12px;
+    line-height: 1.8;
+    min-height: 100px;
+    max-height: 200px;
+    overflow-y: auto;
+    color: var(--muted);
+  }
+  .log .line-ok     { color: var(--green); }
+  .log .line-err    { color: var(--red); }
+  .log .line-info   { color: var(--accent); }
+  .log .line-normal { color: var(--text); }
+
+  /* Publish button */
+  .publish-btn {
+    width: 100%;
+    padding: 18px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    font-family: var(--display);
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s, background 0.15s;
+    position: relative;
+    overflow: hidden;
+  }
+  .publish-btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 32px rgba(124,106,255,0.4);
+  }
+  .publish-btn:active:not(:disabled) { transform: translateY(0); }
+  .publish-btn:disabled {
+    background: #2a2a40;
+    color: var(--muted);
+    cursor: not-allowed;
+  }
+  .publish-btn .btn-inner { display: flex; align-items: center; justify-content: center; gap: 10px; }
+
+  /* Spinner */
+  .spinner {
+    width: 16px; height: 16px;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    display: none;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Result banner */
+  .result {
+    margin-top: 14px;
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-size: 12px;
+    display: none;
+  }
+  .result.ok  { background: rgba(34,197,94,0.1);  border: 1px solid rgba(34,197,94,0.3);  color: var(--green); }
+  .result.err { background: rgba(239,68,68,0.1);   border: 1px solid rgba(239,68,68,0.3);  color: var(--red); }
+
+  /* Live URL */
+  .live-url { color: var(--green); text-decoration: none; font-weight: 600; }
+  .live-url:hover { text-decoration: underline; }
+
+  /* How it works */
+  .steps { display: flex; flex-direction: column; gap: 12px; }
+  .step  { display: flex; align-items: flex-start; gap: 14px; font-size: 12px; color: var(--muted); }
+  .step-num {
+    width: 22px; height: 22px; border-radius: 50%;
+    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; color: var(--accent); flex-shrink: 0;
+  }
+  .step strong { color: var(--text); display: block; margin-bottom: 2px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">localhost<span>.</span>hub</div>
+    <div class="tagline">local-first deploy dashboard</div>
+  </header>
+
+  <!-- Status -->
+  <div class="status-bar">
+    <div class="dot"></div>
+    <div class="status-text">Server <strong>running</strong> · smee tunnel active</div>
+    <div class="commit" id="commit-info">loading...</div>
+  </div>
+
+  <!-- Webhook log -->
+  <div class="card">
+    <div class="card-label">Activity log</div>
+    <div class="log" id="log">
+      <div class="line-info">Waiting for GitHub push events...</div>
+    </div>
+  </div>
+
+  <!-- Publish -->
+  <div class="card">
+    <div class="card-label">Production deploy</div>
+    <button class="publish-btn" id="publish-btn" onclick="deploy()">
+      <div class="btn-inner">
+        <div class="spinner" id="spinner"></div>
+        <span id="btn-text">⬆ Publish to Vercel</span>
+      </div>
+    </button>
+    <div class="result" id="result"></div>
+  </div>
+
+  <!-- How it works -->
+  <div class="card">
+    <div class="card-label">How it works</div>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div><strong>Push to GitHub</strong>Server auto-pulls and updates localhost preview instantly</div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div><strong>Review on localhost:3000</strong>Verify exactly how it looks before going live</div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div><strong>Click Publish</strong>Triggers <code>vercel --prod</code> and gives you the live URL</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ── Fetch status on load ──────────────────────────────────────────────────
+  async function loadStatus() {
+    try {
+      const r = await fetch('/status');
+      const d = await r.json();
+      document.getElementById('commit-info').textContent = d.lastCommit;
+    } catch {
+      document.getElementById('commit-info').textContent = 'unavailable';
+    }
+  }
+  loadStatus();
+
+  // ── Poll for log updates every 3s ────────────────────────────────────────
+  let lastLog = [];
+  async function pollLog() {
+    try {
+      const r = await fetch('/log');
+      const d = await r.json();
+      if (JSON.stringify(d) !== JSON.stringify(lastLog)) {
+        lastLog = d;
+        const logEl = document.getElementById('log');
+        logEl.innerHTML = d.map(entry =>
+          `<div class="line-${entry.type}">${entry.msg}</div>`
+        ).join('');
+        logEl.scrollTop = logEl.scrollHeight;
+      }
+    } catch {}
+  }
+  setInterval(pollLog, 3000);
+
+  // ── Deploy ────────────────────────────────────────────────────────────────
+  async function deploy() {
+    const btn     = document.getElementById('publish-btn');
+    const spinner = document.getElementById('spinner');
+    const btnText = document.getElementById('btn-text');
+    const result  = document.getElementById('result');
+
+    btn.disabled      = true;
+    spinner.style.display = 'block';
+    btnText.textContent   = 'Deploying...';
+    result.style.display  = 'none';
+
+    try {
+      const r = await fetch('/deploy', { method: 'POST' });
+      const d = await r.json();
+
+      if (d.ok) {
+        result.className     = 'result ok';
+        result.innerHTML     = d.url
+          ? `✓ Live at <a class="live-url" href="${d.url}" target="_blank">${d.url}</a>`
+          : '✓ Deployed successfully';
+        result.style.display = 'block';
+        loadStatus();
+      } else {
+        throw new Error(d.error || 'Deploy failed');
+      }
+    } catch (err) {
+      result.className     = 'result err';
+      result.textContent   = '✗ ' + err.message;
+      result.style.display = 'block';
+    } finally {
+      btn.disabled          = false;
+      spinner.style.display = 'none';
+      btnText.textContent   = '⬆ Publish to Vercel';
+    }
+  }
+</script>
+</body>
+</html>
