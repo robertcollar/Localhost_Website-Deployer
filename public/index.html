@@ -2,305 +2,501 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Localhost Deploy Hub</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>localhost manager</title>
 <style>
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-  :root {
-    --bg:       #0a0a0f;
-    --surface:  #111118;
-    --border:   #1e1e2e;
-    --accent:   #7c6aff;
-    --green:    #22c55e;
-    --red:      #ef4444;
-    --amber:    #f59e0b;
-    --text:     #e2e2f0;
-    --muted:    #6b6b8a;
-    --mono:     'JetBrains Mono', monospace;
-    --display:  'Syne', sans-serif;
-  }
-
-  body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: var(--mono);
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 48px 24px;
-  }
-
-  /* Subtle grid background */
-  body::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    background-image:
-      linear-gradient(var(--border) 1px, transparent 1px),
-      linear-gradient(90deg, var(--border) 1px, transparent 1px);
-    background-size: 40px 40px;
-    opacity: 0.4;
-    pointer-events: none;
-    z-index: 0;
-  }
-
-  .wrap { position: relative; z-index: 1; width: 100%; max-width: 640px; }
-
-  header { margin-bottom: 48px; }
-  .logo  { font-family: var(--display); font-size: 28px; font-weight: 800; letter-spacing: -0.5px; }
-  .logo span { color: var(--accent); }
-  .tagline { color: var(--muted); font-size: 12px; margin-top: 6px; }
-
-  /* Status bar */
-  .status-bar {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 16px 20px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 24px;
-    font-size: 12px;
-  }
-  .dot {
-    width: 8px; height: 8px; border-radius: 50%;
-    background: var(--green);
-    box-shadow: 0 0 8px var(--green);
-    flex-shrink: 0;
-    animation: pulse 2s ease-in-out infinite;
-  }
-  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
-  .status-text { color: var(--muted); }
-  .status-text strong { color: var(--text); }
-  .commit { margin-left: auto; color: var(--muted); font-size: 11px; }
-
-  /* Cards */
-  .card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 24px;
-    margin-bottom: 16px;
-  }
-  .card-label {
-    font-size: 10px;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-    color: var(--muted);
-    margin-bottom: 16px;
-  }
-
-  /* Webhook log */
-  .log {
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 14px 16px;
-    font-size: 12px;
-    line-height: 1.8;
-    min-height: 100px;
-    max-height: 200px;
-    overflow-y: auto;
-    color: var(--muted);
-  }
-  .log .line-ok     { color: var(--green); }
-  .log .line-err    { color: var(--red); }
-  .log .line-info   { color: var(--accent); }
-  .log .line-normal { color: var(--text); }
-
-  /* Publish button */
-  .publish-btn {
-    width: 100%;
-    padding: 18px;
-    background: var(--accent);
-    color: #fff;
-    border: none;
-    border-radius: 10px;
-    font-family: var(--display);
-    font-size: 16px;
-    font-weight: 700;
-    letter-spacing: 0.5px;
-    cursor: pointer;
-    transition: transform 0.15s, box-shadow 0.15s, background 0.15s;
-    position: relative;
-    overflow: hidden;
-  }
-  .publish-btn:hover:not(:disabled) {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 32px rgba(124,106,255,0.4);
-  }
-  .publish-btn:active:not(:disabled) { transform: translateY(0); }
-  .publish-btn:disabled {
-    background: #2a2a40;
-    color: var(--muted);
-    cursor: not-allowed;
-  }
-  .publish-btn .btn-inner { display: flex; align-items: center; justify-content: center; gap: 10px; }
-
-  /* Spinner */
-  .spinner {
-    width: 16px; height: 16px;
-    border: 2px solid rgba(255,255,255,0.3);
-    border-top-color: #fff;
-    border-radius: 50%;
-    animation: spin 0.7s linear infinite;
-    display: none;
-  }
-  @keyframes spin { to { transform: rotate(360deg); } }
-
-  /* Result banner */
-  .result {
-    margin-top: 14px;
-    padding: 12px 16px;
-    border-radius: 8px;
-    font-size: 12px;
-    display: none;
-  }
-  .result.ok  { background: rgba(34,197,94,0.1);  border: 1px solid rgba(34,197,94,0.3);  color: var(--green); }
-  .result.err { background: rgba(239,68,68,0.1);   border: 1px solid rgba(239,68,68,0.3);  color: var(--red); }
-
-  /* Live URL */
-  .live-url { color: var(--green); text-decoration: none; font-weight: 600; }
-  .live-url:hover { text-decoration: underline; }
-
-  /* How it works */
-  .steps { display: flex; flex-direction: column; gap: 12px; }
-  .step  { display: flex; align-items: flex-start; gap: 14px; font-size: 12px; color: var(--muted); }
-  .step-num {
-    width: 22px; height: 22px; border-radius: 50%;
-    border: 1px solid var(--border);
-    display: flex; align-items: center; justify-content: center;
-    font-size: 10px; color: var(--accent); flex-shrink: 0;
-  }
-  .step strong { color: var(--text); display: block; margin-bottom: 2px; }
+:root{--bg:#0f0f11;--surf:#18181c;--surf2:#1f1f25;--b1:rgba(255,255,255,0.07);--b2:rgba(255,255,255,0.13);--tx:#e8e8ec;--mu:#6b6b7a;--ac:#6c6cf7;--ac2:rgba(108,108,247,0.12);--gr:#4ade80;--gr2:rgba(74,222,128,0.10);--re:#f87171;--re2:rgba(248,113,113,0.10);--wa:#f59e0b;--wa2:rgba(245,158,11,0.10);--mono:'Cascadia Code','Consolas','Courier New',monospace;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--tx);font-family:var(--mono);font-size:13px;min-height:100vh;}
+header{border-bottom:1px solid var(--b1);padding:15px 28px;display:flex;align-items:center;gap:12px;overflow:hidden;}
+.logo{font-size:11px;color:var(--mu);letter-spacing:.12em;text-transform:uppercase;}.logo em{color:var(--ac);font-style:normal;}
+.pulse{width:7px;height:7px;border-radius:50%;background:var(--gr);animation:glow 2.5s ease-in-out infinite;margin-left:auto;flex-shrink:0;}
+@keyframes glow{0%,100%{box-shadow:0 0 4px var(--gr)}50%{box-shadow:0 0 10px var(--gr)}}
+main{padding:22px 28px;max-width:1020px;}
+.section{background:var(--surf);border:1px solid var(--b1);border-radius:10px;padding:20px 22px;margin-bottom:16px;}
+h2{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--mu);margin-bottom:14px;}
+.h2n{font-size:10px;color:var(--mu);font-weight:400;text-transform:none;letter-spacing:0;opacity:.7;}
+.btn{display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:6px;border:1px solid var(--b2);background:var(--surf2);color:var(--tx);font-family:var(--mono);font-size:12px;cursor:pointer;transition:all .13s;white-space:nowrap;}
+.btn:hover{border-color:var(--ac);color:var(--ac);}.btn:active{transform:scale(.97);}
+.btn-pri{background:var(--ac);border-color:var(--ac);color:#fff;}.btn-pri:hover{background:#5a5aee;color:#fff;}
+.btn-manage{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:8px;border:1px solid rgba(108,108,247,.5);background:var(--ac2);color:var(--ac);font-family:var(--mono);font-size:13px;font-weight:600;cursor:pointer;transition:all .15s;letter-spacing:.02em;flex-shrink:0;white-space:nowrap;}
+.btn-manage:hover{border-color:var(--ac);background:rgba(108,108,247,.2);transform:translateY(-1px);}
+.btn-manage:active{transform:scale(.97);}
+.btn-sm{font-size:11px;padding:3px 9px;}.btn.loading{opacity:.45;pointer-events:none;}
+.ctrl-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+.ctrl-card{background:var(--surf2);border:1px solid var(--b1);border-radius:9px;padding:15px 17px;display:flex;flex-direction:column;gap:7px;}
+.ctrl-icon{font-size:16px;}.ctrl-title{font-size:13px;font-weight:600;}
+.ctrl-desc{font-size:11px;color:var(--mu);line-height:1.6;flex:1;}
+.ctrl-cmd{font-size:10px;color:var(--mu);border:1px solid var(--b1);border-radius:4px;padding:2px 7px;display:inline-block;letter-spacing:.04em;}
+.ctrl-btn{width:100%;justify-content:center;padding:8px;font-size:12px;border-radius:7px;margin-top:3px;}
+.cb-start{border-color:rgba(74,222,128,.4);color:var(--gr);}.cb-start:hover,.cb-start.on{background:var(--gr2);border-color:var(--gr);color:var(--gr);}
+.cb-stop{border-color:rgba(248,113,113,.4);color:var(--re);}.cb-stop:hover{background:var(--re2);border-color:var(--re);color:var(--re);}
+.cb-open{border-color:rgba(108,108,247,.4);color:var(--ac);}.cb-open:hover{background:var(--ac2);border-color:var(--ac);color:var(--ac);}
+.svc-list{display:flex;flex-direction:column;gap:10px;}
+.svc-card{background:var(--surf2);border:1px solid var(--b1);border-radius:9px;padding:15px 18px;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:start;}
+.svc-card.svc-running{border-color:rgba(74,222,128,.25);}.svc-card.svc-stopped{border-color:rgba(248,113,113,.15);}.svc-card.svc-system{border-color:rgba(108,108,247,.2);}
+.svc-header{display:flex;align-items:center;gap:10px;margin-bottom:5px;flex-wrap:wrap;}
+.svc-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.svc-dot.running{background:var(--gr);box-shadow:0 0 6px var(--gr);}.svc-dot.stopped{background:var(--re);}.svc-dot.not_installed,.svc-dot.nssm_missing{background:var(--mu);}.svc-dot.unknown{background:var(--wa);}
+.svc-name{font-size:13px;font-weight:600;}
+.svc-id{font-size:10px;color:var(--mu);border:1px solid var(--b1);border-radius:3px;padding:1px 6px;letter-spacing:.04em;}
+.svc-port{font-size:10px;color:var(--ac);background:var(--ac2);border:1px solid rgba(108,108,247,.2);border-radius:3px;padding:1px 7px;}
+.svc-desc{font-size:11px;color:var(--mu);line-height:1.65;margin-bottom:8px;}
+.svc-meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+.svc-st{font-size:11px;}.svc-st.running{color:var(--gr);}.svc-st.stopped{color:var(--re);}.svc-st.not_installed,.svc-st.nssm_missing{color:var(--mu);}.svc-st.unknown{color:var(--wa);}
+.svc-right{display:flex;flex-direction:column;gap:6px;align-items:flex-end;min-width:210px;}
+.svc-row{display:flex;gap:6px;}
+.btn-sv-start{border-color:rgba(74,222,128,.4);color:var(--gr);min-width:88px;justify-content:center;}.btn-sv-start:hover{background:var(--gr2);border-color:var(--gr);}
+.btn-sv-stop{border-color:rgba(248,113,113,.4);color:var(--re);min-width:88px;justify-content:center;}.btn-sv-stop:hover{background:var(--re2);border-color:var(--re);}
+.btn-sv-restart{border-color:rgba(245,158,11,.35);color:var(--wa);min-width:88px;justify-content:center;}.btn-sv-restart:hover{background:var(--wa2);border-color:var(--wa);}
+.nssm-warn{background:var(--wa2);border:1px solid rgba(245,158,11,.3);border-radius:7px;padding:11px 14px;font-size:11px;color:var(--wa);line-height:1.6;margin-bottom:12px;}
+.creds-strip{display:flex;gap:9px;flex-wrap:wrap;}
+.cred-pill{display:flex;align-items:center;gap:8px;background:var(--surf2);border:1px solid var(--b1);border-radius:8px;padding:8px 13px;font-size:11px;flex:1;min-width:200px;}
+.cred-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}.cred-dot.ok{background:var(--gr);}.cred-dot.off{background:var(--re);}
+.cred-label{color:var(--mu);}.cred-user{flex:1;}
+table{width:100%;border-collapse:collapse;}
+th{text-align:left;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--mu);padding:5px 10px 9px;border-bottom:1px solid var(--b1);}
+td{padding:8px 10px;border-bottom:1px solid var(--b1);vertical-align:middle;}
+tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(255,255,255,.012);}
+.port{font-size:12px;color:var(--ac);background:var(--ac2);padding:2px 7px;border-radius:4px;border:1px solid rgba(108,108,247,.2);display:inline-block;}
+.tag{font-size:10px;color:var(--mu);background:var(--surf2);border:1px solid var(--b1);padding:1px 6px;border-radius:3px;margin-left:4px;}
+.run{color:var(--gr);font-size:11px;}.stopped-st{color:var(--mu);font-size:11px;}
+a.lnk{color:var(--ac);text-decoration:none;font-size:12px;}a.lnk:hover{text-decoration:underline;}
+.deploy-url{font-size:10px;color:var(--gr);margin-top:2px;}
+.row-actions{display:flex;gap:5px;align-items:center;}
+.btn-push{border-color:rgba(108,108,247,.35);color:var(--ac);}.btn-push:hover{background:var(--ac2);border-color:var(--ac);}
+.btn-vercel{border-color:rgba(74,222,128,.35);color:var(--gr);}.btn-vercel:hover{background:var(--gr2);border-color:var(--gr);}
+.btn-rm:hover{border-color:var(--re);color:var(--re);}
+/* Modal */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:100;align-items:center;justify-content:center;}.overlay.open{display:flex;}
+.modal{background:var(--surf);border:1px solid var(--b2);border-radius:12px;padding:26px;width:620px;max-width:96vw;max-height:90vh;display:flex;flex-direction:column;}
+.modal h3{font-size:14px;margin-bottom:4px;flex-shrink:0;}.modal-sub{color:var(--mu);font-size:11px;margin-bottom:16px;line-height:1.55;flex-shrink:0;}
+.modal-body{flex:1;overflow-y:auto;min-height:0;}
+label{font-size:10px;color:var(--mu);display:block;margin-bottom:5px;letter-spacing:.07em;text-transform:uppercase;}
+input[type=text],input[type=password]{width:100%;padding:8px 11px;background:var(--bg);border:1px solid var(--b2);border-radius:6px;color:var(--tx);font-family:var(--mono);font-size:13px;margin-bottom:16px;outline:none;transition:border-color .13s;}
+input:focus{border-color:var(--ac);}
+.modal-foot{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-shrink:0;}
+/* Tabs */
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--b1);margin-bottom:16px;flex-shrink:0;}
+.tab{padding:7px 16px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;transition:all .13s;white-space:nowrap;}
+.tab.active{color:var(--ac);border-bottom-color:var(--ac);}
+.tab-panel{display:none;}.tab-panel.active{display:block;}
+/* Scan tab */
+.scan-row{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:7px;border:1px solid var(--b1);background:var(--surf2);margin-bottom:7px;}
+.scan-name{flex:1;font-size:12px;font-weight:600;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.scan-path{font-size:10px;color:var(--mu);flex:2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.scan-port-sel{width:72px;padding:4px 7px;background:var(--bg);border:1px solid var(--b2);border-radius:5px;color:var(--tx);font-family:var(--mono);font-size:11px;outline:none;flex-shrink:0;}
+.scan-port-sel:focus{border-color:var(--ac);}
+.scan-add{border-color:rgba(74,222,128,.4);color:var(--gr);font-size:11px;padding:3px 10px;flex-shrink:0;}
+.scan-add:hover{background:var(--gr2);border-color:var(--gr);}
+.scan-done{font-size:11px;color:var(--gr);flex-shrink:0;}
+/* Remove tab */
+.current-row{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:7px;border:1px solid var(--b1);background:var(--surf2);margin-bottom:7px;}
+.current-port{flex-shrink:0;}
+.current-domain{flex:1;font-size:12px;font-weight:600;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.current-path{font-size:10px;color:var(--mu);flex:2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.btn-remove{border-color:rgba(248,113,113,.4);color:var(--re);font-size:11px;padding:3px 10px;flex-shrink:0;}
+.btn-remove:hover{background:var(--re2);border-color:var(--re);}
+/* Manual tab */
+.port-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:5px;margin:10px 0 6px;}
+.pc{padding:6px 4px;text-align:center;border-radius:5px;border:1px solid var(--b1);background:var(--surf2);cursor:pointer;font-size:12px;transition:all .11s;}
+.pc:hover{border-color:var(--ac);color:var(--ac);}.pc.sel{border-color:var(--ac);background:var(--ac2);color:var(--ac);}.pc.taken{opacity:.28;cursor:not-allowed;pointer-events:none;text-decoration:line-through;}
+.sel-display{font-size:12px;color:var(--ac);min-height:18px;padding:2px 0;}
+.taken-row{display:flex;align-items:center;gap:9px;padding:4px 0;border-bottom:1px solid var(--b1);font-size:12px;}.taken-row:last-child{border-bottom:none;}
+details summary::-webkit-details-marker{display:none;}
+details[open] #taken-arrow{transform:rotate(90deg);}
+details .taken-row{display:flex;align-items:center;gap:9px;padding:5px 0;border-bottom:1px solid var(--b1);font-size:12px;}
+details .taken-row:last-child{border-bottom:none;}
+/* Misc */
+.empty-msg{color:var(--mu);font-size:12px;padding:16px 0;text-align:center;}
+.scan-loading{color:var(--mu);font-size:12px;padding:16px 0;text-align:center;}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(70px);background:var(--surf);border:1px solid var(--b2);border-radius:8px;padding:9px 17px;font-size:12px;color:var(--gr);opacity:0;transition:all .27s;pointer-events:none;z-index:300;white-space:nowrap;}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0);}#toast.err{color:var(--re);}#toast.warn{color:var(--wa);}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div class="logo">localhost<span>.</span>hub</div>
-    <div class="tagline">local-first deploy dashboard</div>
-  </header>
-
-  <!-- Status -->
-  <div class="status-bar">
-    <div class="dot"></div>
-    <div class="status-text">Server <strong>running</strong> · smee tunnel active</div>
-    <div class="commit" id="commit-info">loading...</div>
-  </div>
-
-  <!-- Webhook log -->
-  <div class="card">
-    <div class="card-label">Activity log</div>
-    <div class="log" id="log">
-      <div class="line-info">Waiting for GitHub push events...</div>
+<header>
+  <div class="logo"><em>//</em> localhost manager</div>
+  <button class="btn-manage" onclick="openManageModal('scan')">&#9776; MANAGE SITES</button>
+  <div class="pulse" title="dashboard running"></div>
+</header>
+<main>
+<div class="section">
+  <h2>dashboard controls</h2>
+  <div class="ctrl-grid">
+    <div class="ctrl-card">
+      <div class="ctrl-icon">&#9654;</div>
+      <div class="ctrl-title">Start dashboard</div>
+      <div class="ctrl-desc">Starts the localhost manager Windows service via NSSM and opens it in your browser. The service also auto-starts on every reboot.</div>
+      <div class="ctrl-cmd">lm start</div>
+      <button class="btn ctrl-btn cb-start" id="btn-start" onclick="runCmd('start',this)">Start dashboard</button>
+    </div>
+    <div class="ctrl-card">
+      <div class="ctrl-icon">&#9724;</div>
+      <div class="ctrl-title">Stop dashboard</div>
+      <div class="ctrl-desc">Stops the localhost manager Windows service. Your dev servers keep running independently. Restart at any time with lm start.</div>
+      <div class="ctrl-cmd">lm stop</div>
+      <button class="btn ctrl-btn cb-stop" onclick="runCmd('stop',this)">Stop dashboard</button>
+    </div>
+    <div class="ctrl-card">
+      <div class="ctrl-icon">&#10548;</div>
+      <div class="ctrl-title">Open in browser</div>
+      <div class="ctrl-desc">Opens localhost:3000 in your default browser. Use this if you closed the tab and need to get back to the dashboard.</div>
+      <div class="ctrl-cmd">lm open</div>
+      <button class="btn ctrl-btn cb-open" onclick="runCmd('open',this)">Open in browser</button>
     </div>
   </div>
-
-  <!-- Publish -->
-  <div class="card">
-    <div class="card-label">Production deploy</div>
-    <button class="publish-btn" id="publish-btn" onclick="deploy()">
-      <div class="btn-inner">
-        <div class="spinner" id="spinner"></div>
-        <span id="btn-text">⬆ Publish to Vercel</span>
-      </div>
-    </button>
-    <div class="result" id="result"></div>
+</div>
+<div class="section">
+  <h2>windows services &nbsp;<span class="h2n">managed by NSSM &mdash; survive reboots, start automatically</span></h2>
+  <div id="services-panel"><div style="color:var(--mu);font-size:12px;padding:8px 0;">Loading services&hellip;</div></div>
+</div>
+<div class="section">
+  <h2>connected accounts</h2>
+  <div class="creds-strip">
+    <div class="cred-pill"><div class="cred-dot" id="gh-dot"></div><div class="cred-label">GitHub</div><div class="cred-user" id="gh-user">checking&hellip;</div><button class="btn btn-sm" onclick="openCredsModal('github')">update token</button></div>
+    <div class="cred-pill"><div class="cred-dot" id="vl-dot"></div><div class="cred-label">Vercel</div><div class="cred-user" id="vl-user">checking&hellip;</div><button class="btn btn-sm" onclick="openCredsModal('vercel')">update token</button></div>
   </div>
+</div>
+<div class="section">
+  <h2>system ports</h2>
+  <table><thead><tr><th>port</th><th>project</th><th>role</th><th>status</th></tr></thead><tbody id="sys-table"></tbody></table>
+</div>
+<div class="section">
+  <h2>your sites</h2>
+  <table><thead><tr><th>port</th><th>domain</th><th>location</th><th>status</th><th>last deploy</th><th>actions</th></tr></thead><tbody id="sites-table"></tbody></table>
+</div>
+</main>
 
-  <!-- How it works -->
-  <div class="card">
-    <div class="card-label">How it works</div>
-    <div class="steps">
-      <div class="step">
-        <div class="step-num">1</div>
-        <div><strong>Push to GitHub</strong>Server auto-pulls and updates localhost preview instantly</div>
+<!-- ── Manage Sites Modal (3 tabs) ───────────────────────────────── -->
+<div class="overlay" id="overlay-manage">
+  <div class="modal">
+    <h3>add / remove sites</h3>
+    <div class="modal-sub">Scan your Github folder for unregistered repos, add one manually, or remove existing sites.</div>
+    <div class="tabs">
+      <div class="tab active" id="tab-btn-scan"   onclick="switchTab('scan')"  >&#128269; scan folder</div>
+      <div class="tab"        id="tab-btn-manual" onclick="switchTab('manual')">&#43; manual</div>
+      <div class="tab"        id="tab-btn-remove" onclick="switchTab('remove')" >&#10005; registered sites</div>
+    </div>
+    <div class="modal-body">
+
+      <!-- Scan tab -->
+      <div class="tab-panel active" id="tab-scan">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+          <div style="font-size:11px;color:var(--mu);flex:1;">Scanning <span id="scan-root-path" style="color:var(--tx);"></span></div>
+          <button class="btn btn-sm" onclick="runScan()">&#8635; rescan</button>
+        </div>
+        <div id="scan-results"><div class="scan-loading">Scanning&hellip;</div></div>
       </div>
-      <div class="step">
-        <div class="step-num">2</div>
-        <div><strong>Review on localhost:3000</strong>Verify exactly how it looks before going live</div>
+
+      <!-- Manual tab -->
+      <div class="tab-panel" id="tab-manual">
+        <label>domain name</label>
+        <input type="text" id="inp-domain" placeholder="myclient.co.uk" autocomplete="off" oninput="onDomainInput(this.value)">
+        <label>project folder</label>
+        <input type="text" id="inp-dir" oninput="this.dataset.manualEdit='1'" placeholder="C:\Github\myclient" autocomplete="off">
+        <div id="dir-preview" style="font-size:11px;color:var(--mu);margin-top:-12px;margin-bottom:14px;"></div>
+        <label>available port</label>
+        <div class="port-grid" id="port-grid"></div>
+        <details style="margin-top:10px;">
+          <summary style="font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);cursor:pointer;user-select:none;list-style:none;display:flex;align-items:center;gap:6px;">
+            <span id="taken-arrow" style="display:inline-block;transition:transform .2s;">&#9654;</span>
+            already assigned ports
+          </summary>
+          <div id="taken-list" style="margin-top:8px;"></div>
+        </details>
+        <div class="sel-display" id="sel-display" style="margin-top:10px;">&larr; pick a port above</div>
+        <div style="display:flex;justify-content:flex-end;margin-top:16px;">
+          <button class="btn btn-pri" onclick="addManualSite()">register site</button>
+        </div>
       </div>
-      <div class="step">
-        <div class="step-num">3</div>
-        <div><strong>Click Publish</strong>Triggers <code>vercel --prod</code> and gives you the live URL</div>
+
+      <!-- Remove tab -->
+      <div class="tab-panel" id="tab-remove">
+        <div id="remove-list"><div class="scan-loading">Loading&hellip;</div></div>
       </div>
+
+    </div><!-- end modal-body -->
+    <div class="modal-foot">
+      <button class="btn" onclick="closeManageModal()">close</button>
     </div>
   </div>
 </div>
 
+<!-- ── Creds Modal ────────────────────────────────────────────────── -->
+<div class="overlay" id="overlay-creds">
+  <div class="modal" style="max-height:none;">
+    <h3 id="creds-title">Update token</h3>
+    <div class="modal-sub" id="creds-sub"></div>
+    <div class="modal-body">
+      <label id="creds-label">Token</label>
+      <input type="password" id="creds-token" placeholder="paste token here" autocomplete="off">
+      <div id="creds-hint" style="font-size:11px;color:var(--mu);margin-top:-10px;margin-bottom:14px;line-height:1.6;"></div>
+    </div>
+    <div class="modal-foot"><button class="btn" onclick="closeModal('creds')">cancel</button><button class="btn btn-pri" id="creds-save-btn" onclick="saveCreds()">validate &amp; save</button></div>
+  </div>
+</div>
+
+<!-- ── Deploy Result Modal ────────────────────────────────────────── -->
+<div class="overlay" id="overlay-deploy">
+  <div class="modal" style="max-height:none;">
+    <h3>Deployed to Vercel</h3>
+    <div class="modal-sub">Your site is live.</div>
+    <div class="modal-body">
+      <div style="margin:14px 0;"><label>live url</label><a id="deploy-result-url" href="#" target="_blank" class="lnk" style="font-size:14px;display:block;margin-top:4px;"></a></div>
+    </div>
+    <div class="modal-foot"><button class="btn btn-pri" onclick="closeModal('deploy')">close</button></div>
+  </div>
+</div>
+
+<div id="toast"></div>
 <script>
-  // ── Fetch status on load ──────────────────────────────────────────────────
-  async function loadStatus() {
-    try {
-      const r = await fetch('/status');
-      const d = await r.json();
-      document.getElementById('commit-info').textContent = d.lastCommit;
-    } catch {
-      document.getElementById('commit-info').textContent = 'unavailable';
+let statuses={},selectedPort=null,credsTarget=null,githubRoot='C:\\Github';
+const SKIP_REPOS=['Localhost_Website-Deployer','localhost-manager','localhost_website-deployer','Localhost_Website_Deployer'];
+
+async function load(){
+  try{
+    const [reg,st,creds]=await Promise.all([
+      fetch('/api/registry').then(r=>r.json()),
+      fetch('/api/status').then(r=>r.json()).catch(()=>({})),
+      fetch('/api/creds').then(r=>r.json()).catch(()=>({}))
+    ]);
+    statuses=st;renderSystem(reg.system||[]);renderSites(reg.sites||[]);renderCreds(creds);
+    const run=statuses[3000]==='running';
+    const b=document.getElementById('btn-start');b.classList.toggle('on',run);b.textContent=run?'Running':'Start dashboard';
+  }catch(e){console.warn(e);}
+  loadServices();
+}
+async function loadServices(){
+  try{const svcs=await fetch('/api/services').then(r=>r.json());renderServices(svcs);}
+  catch(e){document.getElementById('services-panel').innerHTML='<div style="color:var(--mu);font-size:12px;padding:8px 0;">Could not load services.</div>';}
+}
+const SL={running:{t:'&bull; running',c:'running'},stopped:{t:'&circ; stopped',c:'stopped'},not_installed:{t:'&circ; not installed',c:'not_installed'},nssm_missing:{t:'&#9888; NSSM missing',c:'nssm_missing'},unknown:{t:'? unknown',c:'unknown'},paused:{t:'&#9646; paused',c:'unknown'}};
+function renderServices(svcs){
+  const panel=document.getElementById('services-panel');
+  const noNssm=svcs.some(s=>s.status==='nssm_missing');
+  let html=noNssm?`<div class="nssm-warn"><strong>NSSM not found</strong> at C:\\tools\\nssm\\nssm.exe &mdash; re-run the installer to install it automatically, or download from <a class="lnk" href="https://nssm.cc" target="_blank">nssm.cc</a> and place nssm.exe there.</div>`:'';
+  html+='<div class="svc-list">';
+  svcs.forEach(svc=>{
+    const st=svc.status,sl=SL[st]||SL.unknown,run=st==='running',sys=svc.system;
+    const cc=run?'svc-running':sys?'svc-system':'svc-stopped';
+    const ok=st!=='nssm_missing'&&st!=='unknown';
+    const ds=dis=>dis?'style="opacity:.35;pointer-events:none;"':'';
+    const portL=svc.port?`<a class="lnk" style="font-size:11px;" href="http://localhost:${svc.port}" target="_blank">localhost:${svc.port}</a>`:'';
+    html+=`<div class="svc-card ${cc}"><div><div class="svc-header"><div class="svc-dot ${sl.c}"></div><div class="svc-name">${svc.name}</div>${svc.port?`<span class="svc-port">:${svc.port}</span>`:''}<span class="svc-id">${svc.id}</span></div><div class="svc-desc">${svc.description}</div><div class="svc-meta"><span class="svc-st ${sl.c}">${sl.t}</span>${portL?'&nbsp;&middot;&nbsp;'+portL:''}</div></div><div class="svc-right"><div class="svc-row"><button class="btn btn-sm btn-sv-start" ${ds(!ok||run)} onclick="svcAction('${svc.id}','start',this)">&#9654; Start service</button><button class="btn btn-sm btn-sv-stop" ${ds(!ok||!run)} onclick="svcAction('${svc.id}','stop',this)">&#9724; Stop service</button></div><div class="svc-row"><button class="btn btn-sm btn-sv-restart" ${ds(!ok||!run)} onclick="svcAction('${svc.id}','restart',this)">&#8634; Restart to apply changes</button></div></div></div>`;
+  });
+  html+='</div>';panel.innerHTML=html;
+}
+async function svcAction(id,action,el){
+  const prev=el.innerHTML;el.classList.add('loading');el.textContent={start:'Starting...',stop:'Stopping...',restart:'Restarting...'}[action]||'...';
+  try{
+    const r=await fetch(`/api/services/${encodeURIComponent(id)}/${action}`,{method:'POST'});
+    const d=await r.json();
+    toast(r.ok?{start:`"${id}" started`,stop:`"${id}" stopped`,restart:`"${id}" restarted`}[action]||'done':d.error||action+' failed',!r.ok);
+    if(r.ok)setTimeout(loadServices,1400);
+  }catch(e){toast('server error: '+e.message,true);}
+  el.classList.remove('loading');el.innerHTML=prev;
+}
+function renderCreds(c){
+  document.getElementById('gh-dot').className='cred-dot '+(c.github_connected?'ok':'off');
+  document.getElementById('gh-user').textContent=c.github_connected?('@'+c.github_user):'not connected';
+  document.getElementById('vl-dot').className='cred-dot '+(c.vercel_connected?'ok':'off');
+  document.getElementById('vl-user').textContent=c.vercel_connected?c.vercel_user:'not connected';
+}
+function openCredsModal(t){
+  credsTarget=t;const isGH=t==='github';
+  document.getElementById('creds-title').textContent=isGH?'Update GitHub token':'Update Vercel token';
+  document.getElementById('creds-sub').textContent=isGH?'GitHub Personal Access Token with repo scope — used for all git push operations.':'Vercel token — used by the Vercel publish button on each site.';
+  document.getElementById('creds-label').textContent=isGH?'GitHub Personal Access Token':'Vercel Token';
+  document.getElementById('creds-hint').innerHTML=isGH?'Get one at <a class="lnk" href="https://github.com/settings/tokens" target="_blank">github.com/settings/tokens</a> &rarr; New token (classic) &rarr; tick <strong>repo</strong>.':'Get one at <a class="lnk" href="https://vercel.com/account/tokens" target="_blank">vercel.com/account/tokens</a> &rarr; Create token.';
+  document.getElementById('creds-token').value='';
+  document.getElementById('overlay-creds').classList.add('open');
+  setTimeout(()=>document.getElementById('creds-token').focus(),60);
+}
+async function saveCreds(){
+  const token=document.getElementById('creds-token').value.trim();
+  if(!token){toast('paste a token first',true);return;}
+  const btn=document.getElementById('creds-save-btn');btn.classList.add('loading');btn.textContent='validating...';
+  try{
+    const r=await fetch(credsTarget==='github'?'/api/creds/github':'/api/creds/vercel',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token})});
+    const d=await r.json();
+    if(r.ok){closeModal('creds');toast(credsTarget==='github'?'GitHub connected as @'+d.login:'Vercel connected as '+d.name);load();}
+    else{toast(d.error||'invalid token',true);}
+  }catch(e){toast('server error',true);}
+  btn.classList.remove('loading');btn.textContent='validate & save';
+}
+function badge(p){return statuses[p]==='running'?'<span class="run">&bull; running</span>':'<span class="stopped-st">&circ; stopped</span>';}
+function renderSystem(sys){
+  document.getElementById('sys-table').innerHTML=sys.map(s=>`<tr><td><span class="port">${s.port}</span></td><td><a class="lnk" href="http://localhost:${s.port}" target="_blank">${s.domain}</a></td><td>${s.label}<span class="tag">system</span></td><td>${badge(s.port)}</td></tr>`).join('');
+}
+function renderSites(sites){
+  const tb=document.getElementById('sites-table');
+  if(!sites.length){tb.innerHTML='<tr><td colspan="6" style="color:var(--mu);padding:18px 10px;">no sites yet &mdash; click add / remove sites to get started</td></tr>';return;}
+  tb.innerHTML=sites.map(s=>{
+    const dir=s.dir||`C:\\Github\\${s.domain}`;
+    const dc=s.deploy_url?`<a class="lnk deploy-url" href="${s.deploy_url}" target="_blank">${s.deploy_url.replace('https://','')}</a><div style="font-size:10px;color:var(--mu);">${(s.deployed_at||'').slice(0,10)}</div>`:'<span style="color:var(--mu);font-size:11px;">&mdash;</span>';
+    return `<tr><td><span class="port">${s.port}</span></td><td><a class="lnk" href="http://localhost:${s.port}" target="_blank">${s.domain}</a></td><td style="color:var(--mu);font-size:11px;max-width:160px;overflow:hidden;text-overflow:ellipsis;">${dir}</td><td>${badge(s.port)}</td><td>${dc}</td><td><div class="row-actions"><button class="btn btn-sm btn-push" onclick="gitPush(${s.port},this)">&uarr; GitHub</button><button class="btn btn-sm btn-vercel" onclick="deployVercel(${s.port},'${s.domain}',this)">&#9650; Vercel</button><button class="btn btn-sm btn-rm" onclick="removeSite(${s.port},'${s.domain}')">&#10005;</button></div></td></tr>`;
+  }).join('');
+}
+async function gitPush(port,el){const prev=el.textContent;el.classList.add('loading');el.textContent='pushing...';try{const r=await fetch('/api/git/push',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({port})});const d=await r.json();toast(r.ok?(d.committed?'Committed & pushed to GitHub':'Already up to date'):d.error||'push failed',!r.ok);}catch(e){toast('server error',true);}el.classList.remove('loading');el.textContent=prev;}
+async function deployVercel(port,domain,el){const prev=el.textContent;el.classList.add('loading');el.textContent='deploying...';try{const r=await fetch('/api/deploy/vercel',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({port})});const d=await r.json();if(r.ok){load();if(d.url){document.getElementById('deploy-result-url').href=d.url;document.getElementById('deploy-result-url').textContent=d.url;document.getElementById('overlay-deploy').classList.add('open');}else{toast('Deployed to Vercel');}}else{if(d.error&&d.error.includes('No Vercel token')){openCredsModal('vercel');toast('Add your Vercel token first','warn');}else{toast(d.error||'deploy failed',true);}}}catch(e){toast('server error',true);}el.classList.remove('loading');el.textContent=prev;}
+async function runCmd(cmd,el){const prev=el.textContent;el.classList.add('loading');el.textContent={start:'Starting...',stop:'Stopping...',open:'Opening...'}[cmd]||'...';try{const r=await fetch('/api/cmd/'+cmd,{method:'POST'});const d=await r.json();toast(r.ok?{start:'Dashboard service started',stop:'Dashboard service stopped',open:'Browser opened'}[cmd]:'Error: '+(d.error||'?'),!r.ok);if(r.ok){if(cmd==='stop'){const b=document.getElementById('btn-start');b.classList.remove('on');b.textContent='Start dashboard';setTimeout(load,4000);}else if(cmd==='start'){setTimeout(load,3000);}else{setTimeout(load,900);}}}catch{toast('Server unreachable',true);}el.classList.remove('loading');el.textContent=prev;}
+
+/* ── Manage Modal ── */
+function switchTab(name){
+  ['scan','manual','remove'].forEach(t=>{
+    document.getElementById('tab-btn-'+t).classList.toggle('active',t===name);
+    document.getElementById('tab-'+t).classList.toggle('active',t===name);
+  });
+  if(name==='remove')renderRemoveTab();
+  if(name==='manual')initManualTab();
+}
+async function openManageModal(tab){
+  tab=tab||'scan';
+  try{const r=await fetch('/api/github-root').then(x=>x.json());if(r.root)githubRoot=r.root;}catch{}
+  document.getElementById('scan-root-path').textContent=githubRoot;
+  ['scan','manual','remove'].forEach(t=>{
+    document.getElementById('tab-btn-'+t).classList.toggle('active',t===tab);
+    document.getElementById('tab-'+t).classList.toggle('active',t===tab);
+  });
+  document.getElementById('overlay-manage').classList.add('open');
+  if(tab==='scan')runScan();
+  else if(tab==='manual')initManualTab();
+  else renderRemoveTab();
+}
+function closeManageModal(){
+  document.getElementById('overlay-manage').classList.remove('open');
+}
+function closeModal(id){document.getElementById('overlay-'+id).classList.remove('open');}
+
+/* Scan tab */
+async function runScan(){
+  document.getElementById('scan-results').innerHTML='<div class="scan-loading">Scanning '+githubRoot+'&hellip;</div>';
+  try{
+    const [scanRes,reg]=await Promise.all([
+      fetch('/api/scan-repos').then(r=>r.json()),
+      fetch('/api/registry').then(r=>r.json())
+    ]);
+    const regDirs=new Set((reg.sites||[]).map(s=>(s.dir||'').toLowerCase()));
+    const regDomains=new Set((reg.sites||[]).map(s=>s.domain.toLowerCase()));
+    const takenPorts=new Set([...(reg.system||[]),...(reg.sites||[])].map(s=>s.port));
+    [3000,3001].forEach(p=>takenPorts.add(p));
+    const repos=scanRes.repos||[];
+    const unregistered=repos.filter(r=>
+      !SKIP_REPOS.includes(r.name)&&
+      !regDirs.has(r.path.toLowerCase())&&
+      !regDomains.has(r.name.toLowerCase())
+    );
+    const skippedCount=repos.length-unregistered.length;
+    if(!unregistered.length){
+      const msg=repos.length?'&#10003; All repos are already registered.':'No git repos found in '+githubRoot;
+      document.getElementById('scan-results').innerHTML=`<div class="empty-msg" style="color:var(--gr);">${msg}</div>${skippedCount?`<div style="font-size:10px;color:var(--mu);margin-top:8px;">${skippedCount} already registered or skipped.</div>`:''}`;
+      return;
     }
-  }
-  loadStatus();
-
-  // ── Poll for log updates every 3s ────────────────────────────────────────
-  let lastLog = [];
-  async function pollLog() {
-    try {
-      const r = await fetch('/log');
-      const d = await r.json();
-      if (JSON.stringify(d) !== JSON.stringify(lastLog)) {
-        lastLog = d;
-        const logEl = document.getElementById('log');
-        logEl.innerHTML = d.map(entry =>
-          `<div class="line-${entry.type}">${entry.msg}</div>`
-        ).join('');
-        logEl.scrollTop = logEl.scrollHeight;
-      }
-    } catch {}
-  }
-  setInterval(pollLog, 3000);
-
-  // ── Deploy ────────────────────────────────────────────────────────────────
-  async function deploy() {
-    const btn     = document.getElementById('publish-btn');
-    const spinner = document.getElementById('spinner');
-    const btnText = document.getElementById('btn-text');
-    const result  = document.getElementById('result');
-
-    btn.disabled      = true;
-    spinner.style.display = 'block';
-    btnText.textContent   = 'Deploying...';
-    result.style.display  = 'none';
-
-    try {
-      const r = await fetch('/deploy', { method: 'POST' });
-      const d = await r.json();
-
-      if (d.ok) {
-        result.className     = 'result ok';
-        result.innerHTML     = d.url
-          ? `✓ Live at <a class="live-url" href="${d.url}" target="_blank">${d.url}</a>`
-          : '✓ Deployed successfully';
-        result.style.display = 'block';
-        loadStatus();
+    // Pre-assign ports — wheelnamer always gets 3001 if free
+    let nextP=3001;
+    const portAssign={};
+    unregistered.forEach(r=>{
+      if(r.name.toLowerCase().includes('wheelnamer')&&!takenPorts.has(3001)){
+        portAssign[r.name]=3001;takenPorts.add(3001);
       } else {
-        throw new Error(d.error || 'Deploy failed');
+        if(nextP===3001)nextP=3002;
+        while(takenPorts.has(nextP))nextP++;
+        portAssign[r.name]=nextP;takenPorts.add(nextP);nextP++;
       }
-    } catch (err) {
-      result.className     = 'result err';
-      result.textContent   = '✗ ' + err.message;
-      result.style.display = 'block';
-    } finally {
-      btn.disabled          = false;
-      spinner.style.display = 'none';
-      btnText.textContent   = '⬆ Publish to Vercel';
-    }
+    });
+    // Build available port options (3001-3030)
+    const allPorts=[];for(let p=3001;p<=3030;p++)allPorts.push(p);
+    document.getElementById('scan-results').innerHTML=unregistered.map(r=>{
+      const opts=allPorts.map(p=>`<option value="${p}"${p===portAssign[r.name]?' selected':''}>${p}</option>`).join('');
+      return `<div class="scan-row" id="scan-row-${CSS.escape(r.name)}"><div class="scan-name" title="${r.name}">${r.name}</div><div class="scan-path" title="${r.path}">${r.path}</div><select class="scan-port-sel" id="scan-port-${CSS.escape(r.name)}">${opts}</select><button class="btn scan-add" onclick="addScannedRepo('${r.name.replace(/'/g,"\\'")}','${r.path.replace(/\\/g,'\\\\').replace(/'/g,"\\'")}')">+ add</button></div>`;
+    }).join('')+(skippedCount?`<div style="font-size:10px;color:var(--mu);margin-top:10px;">${skippedCount} repo(s) already registered or skipped.</div>`:'');
+  }catch(e){
+    document.getElementById('scan-results').innerHTML=`<div class="empty-msg">Could not scan &mdash; ${e.message}</div>`;
   }
+}
+async function addScannedRepo(name,path){
+  const sel=document.getElementById('scan-port-'+CSS.escape(name));
+  const port=parseInt(sel.value);
+  const r=await fetch('/api/sites',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({domain:name,port,dir:path})});
+  if(r.ok){
+    const row=document.getElementById('scan-row-'+CSS.escape(name));
+    row.innerHTML=`<div class="scan-name">${name}</div><div class="scan-path">${path}</div><div class="scan-done">&#10003; added on :${port}</div>`;
+    toast(name+' registered on port '+port);load();
+  }else{const e=await r.json();toast(e.error||'failed',true);}
+}
+
+/* Manual tab */
+async function initManualTab(){
+  selectedPort=null;
+  ['inp-domain','inp-dir'].forEach(id=>{document.getElementById(id).value='';delete document.getElementById(id).dataset.manualEdit;});
+  document.getElementById('dir-preview').textContent='';
+  document.getElementById('sel-display').textContent='pick a port above';
+  const reg=await fetch('/api/registry').then(r=>r.json());
+  const taken=new Set([...(reg.system||[]),...(reg.sites||[])].map(s=>s.port));
+  const grid=document.getElementById('port-grid');grid.innerHTML='';
+  for(let p=3002;p<=3030;p++){
+    const t=taken.has(p),c=document.createElement('div');
+    c.className='pc'+(t?' taken':'');c.textContent=p;
+    if(!t)c.onclick=()=>{document.querySelectorAll('.pc').forEach(x=>x.classList.remove('sel'));c.classList.add('sel');selectedPort=p;document.getElementById('sel-display').textContent='http://localhost:'+p;};
+    grid.appendChild(c);
+  }
+  document.getElementById('taken-list').innerHTML=[...(reg.system||[]),...(reg.sites||[])].map(s=>`<div class="taken-row"><span class="port" style="font-size:11px;">${s.port}</span><span style="color:var(--mu);font-size:11px;">${s.label||s.domain}</span></div>`).join('');
+  setTimeout(()=>document.getElementById('inp-domain').focus(),60);
+}
+function onDomainInput(val){
+  const dir=document.getElementById('inp-dir');
+  const preview=document.getElementById('dir-preview');
+  if(!dir.dataset.manualEdit){
+    const folder=val.replace(/[^a-zA-Z0-9_\-\.]/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'');
+    const suggested=folder?githubRoot+'\\'+folder:'';
+    dir.value=suggested;
+    preview.textContent=suggested?'folder will be created here if it doesn\'t exist':'';
+  }
+}
+async function addManualSite(){
+  const domain=document.getElementById('inp-domain').value.trim();
+  const dir=document.getElementById('inp-dir').value.trim();
+  if(!domain){toast('enter a domain name',true);return;}
+  if(!selectedPort){toast('select a port',true);return;}
+  const r=await fetch('/api/sites',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({domain,port:selectedPort,dir:dir||`C:\\Github\\${domain}`})});
+  if(r.ok){toast('Site registered on port '+selectedPort);load();switchTab('scan');runScan();}
+  else{const e=await r.json();toast(e.error||'failed',true);}
+}
+
+/* Remove tab */
+async function renderRemoveTab(){
+  const el=document.getElementById('remove-list');
+  el.innerHTML='<div class="scan-loading">Loading&hellip;</div>';
+  try{
+    const reg=await fetch('/api/registry').then(r=>r.json());
+    const sites=reg.sites||[];
+    if(!sites.length){el.innerHTML='<div class="empty-msg">No sites registered yet.</div>';return;}
+    el.innerHTML=sites.map(s=>`
+      <div class="current-row" id="rem-row-${s.port}">
+        <span class="port current-port" style="font-size:11px;">:${s.port}</span>
+        <div class="current-domain">${s.domain}</div>
+        <div class="current-path">${s.dir||githubRoot+'\\'+s.domain}</div>
+        <button class="btn btn-remove" onclick="removeSite(${s.port},'${s.domain}',true)">&#10005; remove</button>
+      </div>`).join('');
+  }catch(e){el.innerHTML='<div class="empty-msg">Could not load registry.</div>';}
+}
+async function removeSite(port,domain,fromManage){
+  if(!confirm('Remove '+domain+' (port '+port+') from the registry?'))return;
+  const r=await fetch('/api/sites/'+port,{method:'DELETE'});
+  if(r.ok){
+    toast(domain+' removed');load();
+    const row=document.getElementById('rem-row-'+port);
+    if(row){row.remove();const el=document.getElementById('remove-list');if(el&&!el.querySelector('.current-row'))el.innerHTML='<div class="empty-msg">No sites registered yet.</div>';}
+  }else{toast('remove failed',true);}
+}
+
+/* Overlay click-outside to close */
+document.getElementById('overlay-manage').addEventListener('click',e=>{if(e.target===e.currentTarget)closeManageModal();});
+['overlay-creds','overlay-deploy'].forEach(id=>{document.getElementById(id).addEventListener('click',e=>{if(e.target===e.currentTarget)closeModal(id.replace('overlay-',''));});});
+
+function toast(msg,type){const t=document.getElementById('toast');t.textContent=msg;t.className=type===true?'err':type==='warn'?'warn':'';t.classList.add('show');setTimeout(()=>t.classList.remove('show'),3400);}
+load();setInterval(load,12000);
 </script>
 </body>
 </html>
